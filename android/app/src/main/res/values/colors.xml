@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="teal">#008080</color>
+    <color name="teal_dark">#006666</color>
+    <color name="text">#222222</color>
+    <color name="muted">#666666</color>
+    <color name="bg">#FFFFFF</color>
+    <color name="log_bg">#F4F7F7</color>
+    <color name="line">#D9E2E2</color>
+</resources>
