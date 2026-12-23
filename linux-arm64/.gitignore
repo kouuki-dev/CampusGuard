@@ -1,0 +1,5 @@
+release/
+*.test
+*.out
+tmp/
+.DS_Store

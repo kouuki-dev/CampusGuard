@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "network_mode": "wired",
+  "interface": "eth0",
+  "interface_mac": "",
+  "bound_gateway": "",
+  "username": "",
+  "listen_addr": "127.0.0.1:17219",
+  "interval_seconds": 30,
+  "auth_token_hash": ""
+}

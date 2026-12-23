@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="CampusGuard 校园网守护本地管理面板：查看运行状态、配置网络与账号、执行检测/暂停/恢复并查看实时日志。">
+  <title>CampusGuard · 校园网守护</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b6e5f'/%3E%3Cpath d='M16 6l8 3v7c0 5-3.4 8.3-8 10-4.6-1.7-8-5-8-10V9z' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Cpath d='M12.5 16l2.6 2.6 4.6-5' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l7 2.5V12c0 4.2-2.9 7.2-7 9-4.1-1.8-7-4.8-7-9V5.5z"/>
+            <path d="M9 12l2 2 4-4.2"/>
+          </svg>
+        </span>
+        <div>
+          <h1>CampusGuard</h1>
+          <p>校园网守护 · 本地管理面板</p>
+        </div>
+      </div>
+      <div class="topbar-meta">
+        <span class="pill-local">仅本机访问</span>
+        <span class="version" id="appVersion">v—</span>
+      </div>
+    </div>
+  </header>
+
+  <aside class="risk-banner" role="note" aria-label="安全提示">
+    <div class="risk-banner-inner">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 4l9 16H3z"/>
+        <path d="M12 10v4"/>
+        <path d="M12 17.2v.01"/>
+      </svg>
+      <p>
+        <strong>安全提示：</strong>校园网门户使用纯 HTTP，页面可能被篡改；网关与 IP 匹配无法验证服务器身份。请仅在可信校园网内保存账号密码，勿在公共或不可信网络中配置。面板默认仅监听 127.0.0.1。
+      </p>
+    </div>
+  </aside>
+
+  <main id="main" class="layout">
+    <!-- 运行状态 -->
+    <section class="card status-card" aria-labelledby="statusHeading">
+      <div class="card-head">
+        <div>
+          <h2 id="statusHeading">运行状态</h2>
+          <p class="card-sub" id="statusUpdated">正在获取状态…</p>
+        </div>
+        <div class="head-tools">
+          <span class="live-dot" id="liveIndicator"><span class="dot" aria-hidden="true"></span>自动刷新</span>
+          <button type="button" class="btn btn-ghost btn-sm" id="refreshStatusBtn">刷新状态</button>
+        </div>
+      </div>
+
+      <div class="alert alert-error" id="statusAlert" role="alert" hidden>
+        <strong>无法连接守护进程</strong>
+        <span id="statusAlertText"></span>
+      </div>
+
+      <div class="status-hero">
+        <div class="status-badges">
+          <span class="state-pill state-main is-loading" id="stateBadge"><span class="state-dot" aria-hidden="true"></span><span id="stateText">加载中</span></span>
+          <span class="state-pill is-loading" id="onlineBadge"><span class="state-dot" aria-hidden="true"></span><span id="onlineText">在线状态未知</span></span>
+          <span class="state-pill is-checking" id="checkingBadge" hidden>检测中…</span>
+        </div>
+        <p class="status-summary" id="statusSummary">正在读取守护进程状态，请稍候。</p>
+
+        <div class="pause-banner" id="pauseBanner" hidden>
+          <span class="pause-banner-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M12 8v5"/>
+              <path d="M12 16.5v.01"/>
+            </svg>
+          </span>
+          <div>
+            <div class="pause-title" id="pauseTitle">已暂停</div>
+            <p class="pause-desc" id="pauseDesc"></p>
+            <p class="pause-meta" id="pauseMeta"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="result-box" id="resultBox" aria-live="polite">
+        <div class="result-head">
+          <span class="result-label">最近一次检测</span>
+          <span class="outcome-chip" id="resultOutcome">尚无结果</span>
+          <span class="result-time" id="resultTime"></span>
+        </div>
+        <p class="result-message" id="resultMessage">正在获取检测结果…</p>
+        <div class="result-meta" id="resultMeta"></div>
+      </div>
+
+      <dl class="meta-grid">
+        <div class="meta-item">
+          <dt>网络模式</dt>
+          <dd id="metaMode">—</dd>
+        </div>
+        <div class="meta-item">
+          <dt>所选网卡</dt>
+          <dd id="metaIface" class="mono">—</dd>
+        </div>
+        <div class="meta-item">
+          <dt>当前 SSID</dt>
+          <dd id="metaSsid">—</dd>
+        </div>
+        <div class="meta-item">
+          <dt>已保存账号</dt>
+          <dd id="metaUser" class="mono">—</dd>
+        </div>
+        <div class="meta-item">
+          <dt>绑定网关</dt>
+          <dd id="metaBoundGw" class="mono">—</dd>
+        </div>
+        <div class="meta-item" id="metaCurrentGwItem">
+          <dt>当前网关</dt>
+          <dd><span id="metaCurrentGw" class="mono">—</span><span class="tag tag-warn" id="gwMismatchTag" hidden>已变化</span></dd>
+        </div>
+        <div class="meta-item">
+          <dt>网卡 IPv4</dt>
+          <dd id="metaIp" class="mono">—</dd>
+        </div>
+        <div class="meta-item">
+          <dt>密码凭据</dt>
+          <dd id="metaPwd">—</dd>
+        </div>
+        <div class="meta-item">
+          <dt>连续失败</dt>
+          <dd id="metaFailures"><span class="fail-dots" id="failureDots" aria-hidden="true"></span><span id="failureText">0 / 3</span></dd>
+        </div>
+        <div class="meta-item">
+          <dt>最近检测时间</dt>
+          <dd id="metaLastCheck" class="mono">—</dd>
+        </div>
+        <div class="meta-item">
+          <dt>下次自动检测</dt>
+          <dd id="metaNextCheck" class="mono">—</dd>
+        </div>
+        <div class="meta-item">
+          <dt>检测间隔</dt>
+          <dd id="metaInterval">—</dd>
+        </div>
+      </dl>
+
+      <div class="action-bar" role="group" aria-label="快捷操作">
+        <button type="button" class="btn btn-primary" id="checkBtn">
+          <svg class="btn-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M13 3L5 13h6l-1 8 8-11h-6z"/>
+          </svg>
+          <span>立即检测</span>
+        </button>
+        <button type="button" class="btn btn-warn" id="pauseResumeBtn"><span id="pauseResumeLabel">暂停自动检测</span></button>
+        <span class="action-note">暂停时不发起任何门户探测与外网探测；恢复后会立即检测一次。</span>
+      </div>
+    </section>
+
+    <div class="columns">
+      <!-- 网络与账号配置 -->
+      <section class="card config-card" aria-labelledby="configHeading">
+        <div class="card-head">
+          <div>
+            <h2 id="configHeading">网络与账号配置</h2>
+            <p class="card-sub">保存时会校验收所选网卡当前网关与深澜门户特征，并重新绑定网关。</p>
+          </div>
+          <span class="pill pill-idle" id="configStatePill">读取中…</span>
+        </div>
+
+        <form id="configForm" novalidate>
+          <fieldset class="field">
+            <legend>网络模式</legend>
+            <div class="segmented" role="radiogroup" aria-label="网络模式">
+              <label class="seg-option">
+                <input type="radio" name="network_mode" value="wired" checked>
+                <span>有线网络</span>
+              </label>
+              <label class="seg-option">
+                <input type="radio" name="network_mode" value="SZTU">
+                <span>SZTU</span>
+              </label>
+              <label class="seg-option">
+                <input type="radio" name="network_mode" value="SZTU-student">
+                <span>SZTU-student</span>
+              </label>
+            </div>
+            <p class="hint">无线模式按完整 SSID 精确匹配（区分大小写）；亦可在下方网卡列表中核对当前 SSID。</p>
+          </fieldset>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="interfaceSelect">网卡</label>
+              <button type="button" class="link-btn" id="refreshIfacesBtn">刷新网卡列表</button>
+            </div>
+            <select id="interfaceSelect" name="interface" aria-describedby="ifaceHint"></select>
+            <p class="hint" id="ifaceHint">正在读取可用网卡…</p>
+          </div>
+
+          <div class="field">
+            <label for="usernameInput">账号（学号）</label>
+            <input id="usernameInput" name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="128" placeholder="例如 20230001">
+          </div>
+
+          <div class="field">
+            <label for="passwordInput">密码</label>
+            <div class="password-row">
+              <input id="passwordInput" name="password" type="password" autocomplete="current-password" maxlength="256" placeholder="请输入密码" aria-describedby="passwordHint">
+              <button type="button" class="btn btn-outline btn-sm" id="togglePasswordBtn" aria-controls="passwordInput" aria-pressed="false" aria-label="显示密码">显示</button>
+            </div>
+            <p class="hint" id="passwordHint">密码不会回显到页面。首次配置必须填写；已保存时留空沿用原密码。</p>
+          </div>
+
+          <div class="switch-row">
+            <div class="switch-copy">
+              <span class="switch-title" id="autoReconnectTitle">启用自动重连</span>
+              <p class="hint" id="autoReconnectHint">守护进程会按检测间隔自动检测，并在满足安全条件时自动登录。</p>
+            </div>
+            <button type="button" class="switch" id="autoReconnectToggle" role="switch" aria-checked="true" aria-labelledby="autoReconnectTitle" aria-describedby="autoReconnectHint" disabled>
+              <span class="sr-only">切换自动重连</span>
+            </button>
+          </div>
+
+          <details class="advanced">
+            <summary>高级设置</summary>
+            <div class="field">
+              <label for="intervalInput">检测间隔（秒）</label>
+              <input id="intervalInput" name="interval_seconds" type="number" inputmode="numeric" min="10" max="300" step="1" value="30" aria-describedby="intervalHint">
+              <p class="hint" id="intervalHint">范围 10–300 秒，默认 30 秒；保存后立即生效，无需重启。</p>
+            </div>
+          </details>
+
+          <div class="alert alert-error" id="formError" role="alert" hidden></div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="saveAndLoginBtn">保存并登录</button>
+            <button type="button" class="btn btn-outline" id="saveBtn">仅保存配置</button>
+          </div>
+          <p class="hint form-footnote">“保存并登录”会在保存后立即执行一轮检测；暂停状态下不会绕过暂停保护，需要先恢复自动检测。</p>
+        </form>
+
+        <div class="danger-zone">
+          <div>
+            <h3>清除凭据与日志</h3>
+            <p>删除已保存的账号与密码、清空全部日志，并解除暂停；网卡与网关绑定信息保留。</p>
+          </div>
+          <button type="button" class="btn btn-danger" id="clearBtn">清除凭据与日志</button>
+        </div>
+      </section>
+
+      <!-- 实时日志 -->
+      <section class="card logs-card" aria-labelledby="logsHeading">
+        <div class="card-head">
+          <div>
+            <h2 id="logsHeading">实时日志</h2>
+            <p class="card-sub" id="logsMeta">正在读取日志…</p>
+          </div>
+          <div class="head-tools">
+            <button type="button" class="btn btn-ghost btn-sm" id="refreshLogsBtn">刷新日志</button>
+          </div>
+        </div>
+
+        <div class="log-toolbar">
+          <label class="check-inline"><input type="checkbox" id="autoScrollToggle" checked> 自动滚动</label>
+          <label class="check-inline"><input type="checkbox" id="logAutoRefreshToggle" checked> 自动刷新</label>
+          <label class="select-inline">显示行数
+            <select id="logLimitSelect" aria-label="日志显示行数">
+              <option value="100">100</option>
+              <option value="200" selected>200</option>
+              <option value="500">500</option>
+              <option value="1000">1000</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="log-view" id="logView" tabindex="0" role="log" aria-label="守护进程最近日志" aria-live="off">
+          <div class="log-empty">
+            <strong>正在加载日志…</strong>
+            <span>正在读取守护进程最近的运行记录。</span>
+          </div>
+        </div>
+
+        <div class="log-footer">
+          <button type="button" class="btn btn-ghost btn-sm" id="loadMoreLogsBtn" hidden>加载更早日志</button>
+          <span class="hint" id="logFootNote"></span>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <span id="footerVersion">CampusGuard</span>
+    <span>本地管理面板 · 默认仅监听 127.0.0.1 · 日志已脱敏，不展示密码、挑战值或 Cookie</span>
+  </footer>
+
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="false"></div>
+
+  <dialog class="dialog" id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmDesc">
+    <div class="dialog-body">
+      <h2 id="confirmTitle">清除凭据与日志？</h2>
+      <p id="confirmDesc">此操作将删除已保存的账号与密码、清空全部日志，并解除暂停状态；网卡与网关绑定信息会保留。操作不可撤销，清除后需要重新填写密码才能继续自动登录。</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-outline" id="confirmCancelBtn" autofocus>取消</button>
+        <button type="button" class="btn btn-danger" id="confirmOkBtn">确认清除</button>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

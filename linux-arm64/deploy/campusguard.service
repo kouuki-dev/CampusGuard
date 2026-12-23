@@ -1,0 +1,35 @@
+[Unit]
+Description=CampusGuard campus network auto-login daemon
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=campusguard
+Group=campusguard
+ExecStart=/usr/local/bin/campusguard serve
+Restart=on-failure
+RestartSec=5s
+RuntimeDirectory=campusguard
+RuntimeDirectoryMode=0755
+StateDirectory=campusguard
+StateDirectoryMode=0700
+LogsDirectory=campusguard
+LogsDirectoryMode=0750
+ConfigurationDirectory=campusguard
+ConfigurationDirectoryMode=0700
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+ReadWritePaths=/etc/campusguard /var/lib/campusguard /var/log/campusguard /run/campusguard
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
