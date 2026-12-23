@@ -200,26 +200,11 @@ func (d *Daemon) performRound(ctx context.Context) (roundOutcome, error) {
 	}
 	portalClientIP := probe.ClientIP
 
-	// Step 6/7: rad_user_info online/offline determination.
+	// Step 6: prefer internet connectivity first. If either probe succeeds,
+	// the host is already online and login must not be attempted.
 	if err := d.pausedRoundError(roundCtx); err != nil {
 		return roundOutcome{}, err
 	}
-	rad, err := client.GetUserInfo(roundCtx)
-	if err != nil || rad.Status == srun.RadInvalid {
-		return finish("failure", "FAIL_RAD_USER_INFO_INVALID", "无法确定在线状态（响应异常或超时）")
-	}
-	if rad.Status == srun.RadOnline {
-		return finish("online", "OK_ONLINE", "已在线，无需登录")
-	}
-	clientIP := rad.ClientIP
-	if clientIP == "" {
-		clientIP = portalClientIP
-	}
-	if clientIP == "" || !ipAllowed(clientIP, info.IPv4) {
-		return finish("skip", "SKIP_CLIENT_IP_MISMATCH", "门户返回的客户端 IP 与所选网卡不一致")
-	}
-
-	// Step 8: extranet reachability (both must fail to proceed).
 	probers := d.extranetFactory(cfg.Interface, ip)
 	var probeFields []logstore.Field
 	reachable := false
@@ -241,6 +226,33 @@ func (d *Daemon) performRound(ctx context.Context) (roundOutcome, error) {
 	}
 	if reachable {
 		return finish("skip", "SKIP_EXTRANET_REACHABLE", "外网探测可达，跳过登录以防误登")
+	}
+
+	// Step 7: rad_user_info as a fallback after internet is confirmed down.
+	// SZTU may return speed_limit_error at peak hours; treat that as a soft
+	// signal and continue login instead of stalling.
+	if err := d.pausedRoundError(roundCtx); err != nil {
+		return roundOutcome{}, err
+	}
+	rad, err := client.GetUserInfo(roundCtx)
+	if err != nil {
+		return finish("failure", "FAIL_RAD_USER_INFO_INVALID", "无法确定在线状态（响应异常或超时）")
+	}
+	if rad.Status == srun.RadOnline {
+		return finish("online", "OK_ONLINE", "已在线，无需登录")
+	}
+	if rad.Status != srun.RadOffline && rad.Status != srun.RadSpeedLimited {
+		return finish("failure", "FAIL_RAD_USER_INFO_INVALID", "无法确定在线状态（响应异常或超时）")
+	}
+	if rad.Status == srun.RadSpeedLimited {
+		d.log.Warn("check", "RAD_SPEED_LIMIT", "门户返回 speed_limit_error，外网不可达时继续尝试登录")
+	}
+	clientIP := rad.ClientIP
+	if clientIP == "" {
+		clientIP = portalClientIP
+	}
+	if clientIP == "" || !ipAllowed(clientIP, info.IPv4) {
+		return finish("skip", "SKIP_CLIENT_IP_MISMATCH", "门户返回的客户端 IP 与所选网卡不一致")
 	}
 
 	// Step 9/10: get_challenge + second IP validation.

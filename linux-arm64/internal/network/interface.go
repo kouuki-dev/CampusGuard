@@ -1,4 +1,4 @@
-// Package network implements Linux interface/gateway/SSID inspection, bound
+// Package network implements interface/gateway/SSID inspection, bound
 // outbound HTTP dialing and portal/extranet probing.
 package network
 
@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"os"
 	"sort"
 	"strings"
 )
@@ -78,11 +77,14 @@ type SystemReader interface {
 	MAC(iface string) (string, error)
 }
 
-// LinuxReader is the production SystemReader backed by Linux syscalls/files.
-type LinuxReader struct{}
+// OSReader is the production SystemReader backed by OS-native inspection.
+type OSReader struct{}
+
+// LinuxReader is kept as a compatibility alias for the original Linux reader.
+type LinuxReader = OSReader
 
 // DefaultReader is the reader used by default.
-var DefaultReader SystemReader = &LinuxReader{}
+var DefaultReader SystemReader = &OSReader{}
 
 // InterfaceType classifies an interface as wired, wireless or other.
 func InterfaceType(name string, flags net.Flags) string {
@@ -96,39 +98,6 @@ func InterfaceType(name string, flags net.Flags) string {
 		return "wired"
 	}
 	return "other"
-}
-
-func isWireless(name string, flags net.Flags) bool {
-	if _, err := os.Stat("/sys/class/net/" + name + "/wireless"); err == nil {
-		return true
-	}
-	if _, err := os.Stat("/sys/class/net/" + name + "/phy80211"); err == nil {
-		return true
-	}
-	if data, err := os.ReadFile("/proc/net/wireless"); err == nil {
-		for _, line := range strings.Split(string(data), "\n") {
-			line = strings.TrimSpace(line)
-			if strings.HasPrefix(line, name+":") {
-				return true
-			}
-		}
-	}
-	lower := strings.ToLower(name)
-	return strings.HasPrefix(lower, "wlan") || strings.HasPrefix(lower, "wlp") || strings.HasPrefix(lower, "wl")
-}
-
-func readOperState(name string, flags net.Flags) string {
-	if flags&net.FlagUp == 0 {
-		return "down"
-	}
-	data, err := os.ReadFile("/sys/class/net/" + name + "/operstate")
-	if err == nil {
-		v := strings.TrimSpace(string(data))
-		if v == "down" || v == "lowerlayerdown" {
-			return "down"
-		}
-	}
-	return "up"
 }
 
 func ipv4FromInterface(ifc net.Interface) []string {
@@ -155,7 +124,7 @@ func ipv4FromInterface(ifc net.Interface) []string {
 	return out
 }
 
-func (r *LinuxReader) describe(ifc net.Interface, withSSID bool) *Interface {
+func (r *OSReader) describe(ifc net.Interface, withSSID bool) *Interface {
 	info := &Interface{
 		Name:      ifc.Name,
 		Type:      InterfaceType(ifc.Name, ifc.Flags),
@@ -181,7 +150,7 @@ func (r *LinuxReader) describe(ifc net.Interface, withSSID bool) *Interface {
 }
 
 // Interfaces lists all interfaces sorted by type then name.
-func (r *LinuxReader) Interfaces() ([]Interface, error) {
+func (r *OSReader) Interfaces() ([]Interface, error) {
 	ifcs, err := net.Interfaces()
 	if err != nil {
 		return nil, err
@@ -211,7 +180,7 @@ func (r *LinuxReader) Interfaces() ([]Interface, error) {
 }
 
 // Interface returns the description of a single interface.
-func (r *LinuxReader) Interface(name string) (*Interface, error) {
+func (r *OSReader) Interface(name string) (*Interface, error) {
 	ifc, err := net.InterfaceByName(name)
 	if err != nil {
 		return nil, ErrInterfaceNotFound
@@ -220,7 +189,7 @@ func (r *LinuxReader) Interface(name string) (*Interface, error) {
 }
 
 // IPv4 returns the IPv4 addresses of iface.
-func (r *LinuxReader) IPv4(iface string) ([]string, error) {
+func (r *OSReader) IPv4(iface string) ([]string, error) {
 	ifc, err := net.InterfaceByName(iface)
 	if err != nil {
 		return nil, ErrInterfaceNotFound
@@ -229,7 +198,7 @@ func (r *LinuxReader) IPv4(iface string) ([]string, error) {
 }
 
 // MAC returns the lower-case MAC of iface (empty string if none).
-func (r *LinuxReader) MAC(iface string) (string, error) {
+func (r *OSReader) MAC(iface string) (string, error) {
 	ifc, err := net.InterfaceByName(iface)
 	if err != nil {
 		return "", ErrInterfaceNotFound

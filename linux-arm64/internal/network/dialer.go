@@ -2,12 +2,10 @@ package network
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -21,8 +19,7 @@ const (
 )
 
 // NewBoundTransport returns an HTTP transport whose outbound connections are
-// bound to iface via SO_BINDTODEVICE, falling back to source-IP binding when
-// the process lacks CAP_NET_RAW/CAP_NET_ADMIN.
+// bound to iface using the platform mechanism, falling back to source-IP binding.
 func NewBoundTransport(iface string, ip net.IP) *http.Transport {
 	var v4 net.IP
 	if ip != nil {
@@ -39,21 +36,7 @@ func NewBoundTransport(iface string, ip net.IP) *http.Transport {
 		dialer.LocalAddr = &net.TCPAddr{IP: v4}
 	}
 	if iface != "" {
-		dialer.Control = func(network, address string, c syscall.RawConn) error {
-			var bindErr error
-			if err := c.Control(func(fd uintptr) {
-				if e := syscall.SetsockoptString(int(fd), syscall.SOL_SOCKET, syscall.SO_BINDTODEVICE, iface); e != nil {
-					if errors.Is(e, syscall.EPERM) && v4 != nil {
-						// Fallback to LocalAddr source binding.
-						return
-					}
-					bindErr = fmt.Errorf("%w: SO_BINDTODEVICE %s: %v", ErrBind, iface, e)
-				}
-			}); err != nil {
-				return fmt.Errorf("%w: %v", ErrBind, err)
-			}
-			return bindErr
-		}
+		dialer.Control = bindDialControl(iface, v4)
 	}
 	return &http.Transport{
 		Proxy:                 nil,

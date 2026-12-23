@@ -1,6 +1,6 @@
-# CampusGuard 部署指南（arm64 Linux）
+# CampusGuard 部署指南（Linux amd64/arm64 与 macOS arm64）
 
-CampusGuard 是一个单文件静态 Go 二进制程序，用于在校园网（SZTU / SZTU-student）环境中自动检测并登录深澜门户。本文档覆盖 ARM64 Linux 的安装、systemd 托管、CLI/Web 配置、Wi-Fi SSID 权限、升级与卸载，以及凭据加密与威胁模型说明。
+CampusGuard 是一个单文件 Go 二进制程序，用于在校园网（SZTU / SZTU-student）环境中自动检测并登录深澜门户。本文档覆盖 Linux（`amd64`/`arm64`）与 macOS Apple Silicon（`darwin/arm64`）的安装、开机自启、CLI/Web 配置、Wi-Fi SSID 权限、升级与卸载，以及凭据加密与威胁模型说明。源码目录保持为仓库中的 `linux-arm64/`。
 
 > 安全提示：门户为纯 HTTP，程序无法验证门户服务器身份。网关、网卡、SSID、门户特征与 IP 校验只能降低误登录风险，不能抵御同网段中间人攻击。请仅在可信校园网中保存凭据并登录。
 
@@ -10,42 +10,53 @@ CampusGuard 是一个单文件静态 Go 二进制程序，用于在校园网（S
 
 | 文件 | 说明 |
 | --- | --- |
-| `release/campusguard-linux-arm64` | ARM64 静态可执行文件 |
-| `release/campusguard-linux-arm64.sha256` | 可执行文件 SHA-256 校验值 |
-| `deploy/campusguard.service` | systemd 服务单元 |
+| `release/campusguard-linux-arm64` | Linux ARM64 静态可执行文件 |
+| `release/campusguard-linux-amd64` | Linux AMD64 静态可执行文件 |
+| `release/campusguard-darwin-arm64` | macOS Apple Silicon 可执行文件 |
+| `deploy/campusguard.service` | Linux systemd 服务单元 |
+| `deploy/com.campusguard.plist` | macOS LaunchAgent 模板 |
 | `deploy/config.example.json` | 示例配置（不含任何敏感明文值） |
-| `deploy/install.sh` | 一键安装 / 卸载脚本（发布包内位于解压目录根） |
+| `deploy/install.sh` | Linux 一键安装 / 卸载脚本 |
+| `deploy/install-macos.sh` | macOS 一键安装 / 卸载脚本 |
 | `docs/DEPLOY.md` | 本部署文档 |
 
 构建发布产物：
 
 ```bash
-bash scripts/build-arm64.sh
-file release/campusguard-linux-arm64        # 应显示 ARM aarch64
-ldd release/campusguard-linux-arm64 || true # 应显示 not a dynamic executable
-sha256sum -c release/campusguard-linux-arm64.sha256 --ignore-missing
+bash scripts/build-all.sh
+file release/campusguard-linux-arm64         # ELF ARM aarch64, statically linked
+file release/campusguard-linux-amd64         # ELF x86-64, statically linked
+file release/campusguard-darwin-arm64        # Mach-O 64-bit arm64
 ```
 
-## 2. 安装（ARM64 Linux）
+仓库根目录预编译包：
+
+- `release/CampusGuard-linux-arm64.tar.gz`
+- `release/CampusGuard-linux-amd64.tar.gz`
+- `release/CampusGuard-darwin-arm64.tar.gz`
+
+## 2. 安装（Linux amd64 / arm64）
 
 ### 2.0 一键安装（推荐）
 
-发布包解压后，在 ARM64 Linux 上执行：
+发布包解压后执行（按架构选择对应压缩包）：
 
 ```bash
 tar -xzf CampusGuard-linux-arm64.tar.gz && cd CampusGuard-linux-arm64 && sudo bash install.sh
+# 或
+tar -xzf CampusGuard-linux-amd64.tar.gz && cd CampusGuard-linux-amd64 && sudo bash install.sh
 ```
 
-脚本会检查架构（`aarch64`/`arm64`）、创建 `campusguard` 系统用户与目录、安装二进制和 systemd 单元，并执行 `systemctl enable --now campusguard` 实现开机自启。已有 `/etc/campusguard/config.json` 不会被覆盖。安装完成后可在本机打开 `http://127.0.0.1:17219`。
+脚本会检查架构（`x86_64`/`amd64` 或 `aarch64`/`arm64`）、创建 `campusguard` 系统用户与目录、安装二进制和 systemd 单元，并执行 `systemctl enable campusguard` 与 `systemctl restart campusguard`，确保升级后新二进制立即生效。已有 `/etc/campusguard/config.json` 不会被覆盖。安装完成后可在本机打开 `http://127.0.0.1:17219`。
 
 仓库内也可从源码目录安装（需先构建二进制）：
 
 ```bash
-bash linux-arm64/scripts/build-arm64.sh
+bash linux-arm64/scripts/build-all.sh
 sudo bash linux-arm64/deploy/install.sh
 ```
 
-非 ARM64 机器仅测试安装流程时可加 `--force`。卸载：
+非目标架构仅测试安装流程时可加 `--force`。卸载：
 
 ```bash
 sudo bash install.sh --uninstall
@@ -53,7 +64,24 @@ sudo bash install.sh --uninstall
 sudo bash install.sh --uninstall --purge
 ```
 
-以下小节给出与脚本等价的手工步骤。
+以下小节给出与脚本等价的手工步骤。Linux 路径约定见后文；macOS 用户级路径见第 2.5 节。
+
+### 2.5 安装（macOS Apple Silicon）
+
+macOS 以当前用户 LaunchAgent 运行，无需 root。默认目录为 `~/Library/Application Support/CampusGuard`。
+
+```bash
+tar -xzf CampusGuard-darwin-arm64.tar.gz && cd CampusGuard-darwin-arm64 && bash install-macos.sh
+```
+
+升级时脚本会替换二进制，并通过 `launchctl bootout` / `bootstrap` 与 `launchctl kickstart -k` 重启服务。卸载：
+
+```bash
+bash install-macos.sh --uninstall
+bash install-macos.sh --uninstall --purge
+```
+
+SSID 读取依次尝试 `networksetup -getairportnetwork <iface>` 与 `ipconfig getsummary <iface>`。macOS Sonoma/Sequoia 若未向命令行授予定位权限，系统可能返回 `<redacted>`，此时无线模式会跳过本轮并报告权限不足。接口绑定使用源 IPv4 与 `IP_BOUND_IF`，不使用 Linux 的 `SO_BINDTODEVICE`。
 
 ### 2.1 安装二进制
 

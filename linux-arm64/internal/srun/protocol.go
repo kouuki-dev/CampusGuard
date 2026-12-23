@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -24,8 +25,14 @@ const (
 	acIDDefault = "1"
 	nValue      = "200"
 	typeValue   = "1"
-	osValue     = "Linux"
 )
+
+func loginOS() string {
+	if runtime.GOOS == "darwin" {
+		return "Mac OS"
+	}
+	return "Linux"
+}
 
 // FullUsername appends the @cucc operator suffix unless already present.
 func FullUsername(username string) string {
@@ -84,10 +91,17 @@ func BuildInfoValue(username, password, ip, acID, challenge string) string {
 	return "{SRBX1}" + Base64Encode(XEncode(jsonStr, challenge))
 }
 
-// ComputeChksum computes SHA1(challenge + username + hmacMD5 + challenge + ip
-// + challenge + acID + challenge + info + challenge) as lowercase hex.
+// ComputeChksum computes the SRun4000 checksum:
+// SHA1(token+username + token+hmd5 + token+ac_id + token+ip + token+n + token+type + token+info)
+// with n=200, type=1 and the full "{SRBX1}..." info value.
 func ComputeChksum(challenge, username, hmacMD5, ip, acID, info string) string {
-	s := challenge + username + hmacMD5 + challenge + ip + challenge + acID + challenge + info + challenge
+	s := challenge + username +
+		challenge + hmacMD5 +
+		challenge + acID +
+		challenge + ip +
+		challenge + nValue +
+		challenge + typeValue +
+		challenge + info
 	sum := sha1.Sum([]byte(s))
 	return hex.EncodeToString(sum[:])
 }
@@ -150,7 +164,7 @@ func BuildLoginParams(callback, username, password, ip, acID, challenge string, 
 		{"info", info},
 		{"n", nValue},
 		{"type", typeValue},
-		{"os", osValue},
+		{"os", loginOS()},
 		{"name", hostname},
 		{"double_stack", "0"},
 		{"_", strconv.FormatInt(tsMS, 10)},

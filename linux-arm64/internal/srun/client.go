@@ -165,9 +165,10 @@ func (c *Client) GetChallenge(ctx context.Context, username, ip string) (Challen
 type RadStatus string
 
 const (
-	RadOnline  RadStatus = "online"
-	RadOffline RadStatus = "offline"
-	RadInvalid RadStatus = "invalid"
+	RadOnline       RadStatus = "online"
+	RadOffline      RadStatus = "offline"
+	RadInvalid      RadStatus = "invalid"
+	RadSpeedLimited RadStatus = "speed_limited"
 )
 
 // UserInfo is the parsed /cgi-bin/rad_user_info result.
@@ -216,6 +217,10 @@ func (c *Client) GetUserInfo(ctx context.Context) (UserInfo, error) {
 	switch {
 	case isOfflineMarker(le) || isOfflineMarker(lr):
 		info.Status = RadOffline
+		info.Code = firstNonEmpty(errField, resField)
+		return info, nil
+	case strings.Contains(le, "speed_limit") || strings.Contains(lr, "speed_limit"):
+		info.Status = RadSpeedLimited
 		info.Code = firstNonEmpty(errField, resField)
 		return info, nil
 	case le == "ok" || lr == "ok":

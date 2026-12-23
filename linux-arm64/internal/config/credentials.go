@@ -18,8 +18,9 @@ import (
 )
 
 // MachineIDPath is the machine-id source used to derive the credential key.
-// Tests may override it with a temporary file.
-var MachineIDPath = "/etc/machine-id"
+// Tests may override it with a temporary file. Platform defaults are applied
+// when this is left empty or at the Linux default.
+var MachineIDPath = defaultMachineIDPath()
 
 var (
 	// ErrCredNotFound means no credentials file exists.
@@ -73,13 +74,13 @@ func readMachineID() ([]byte, error) {
 		}
 		return []byte(trimmed), true
 	}
-	if id, ok := try(MachineIDPath); ok {
-		return id, nil
-	}
-	if MachineIDPath == "/etc/machine-id" {
-		if id, ok := try("/var/lib/dbus/machine-id"); ok {
+	if MachineIDPath != "" {
+		if id, ok := try(MachineIDPath); ok {
 			return id, nil
 		}
+	}
+	if id, err := readMachineIDFallback(); err == nil {
+		return id, nil
 	}
 	return nil, ErrCredKeyUnavailable
 }

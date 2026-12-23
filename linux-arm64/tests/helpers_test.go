@@ -223,7 +223,7 @@ type MockPortal struct {
 	PageIP      string
 	RedirectTo  string
 
-	// rad_user_info behavior: "offline" (default), "online", "invalid", "status500".
+	// rad_user_info behavior: "offline" (default), "online", "invalid", "status500", "speed_limit".
 	RadStatus string
 	RadIP     string
 
@@ -349,6 +349,12 @@ func (p *MockPortal) handle(w http.ResponseWriter, r *http.Request) {
 			_, _ = io.WriteString(w, "this is not json")
 		case "online":
 			obj := map[string]any{"error": "ok", "res": "ok"}
+			if radIP != "" {
+				obj["online_ip"] = radIP
+			}
+			_, _ = io.WriteString(w, jsonp(obj))
+		case "speed_limit":
+			obj := map[string]any{"error": "speed_limit_error", "ecode": "0"}
 			if radIP != "" {
 				obj["online_ip"] = radIP
 			}

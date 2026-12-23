@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.campusguard</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__CAMPUSGUARD_BIN__</string>
+    <string>serve</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>WorkingDirectory</key>
+  <string>__CAMPUSGUARD_HOME__</string>
+  <key>StandardOutPath</key>
+  <string>__CAMPUSGUARD_HOME__/logs/launchd.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>__CAMPUSGUARD_HOME__/logs/launchd.err.log</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>CAMPUSGUARD_CONFIG_DIR</key>
+    <string>__CAMPUSGUARD_HOME__</string>
+    <key>CAMPUSGUARD_DATA_DIR</key>
+    <string>__CAMPUSGUARD_HOME__</string>
+    <key>CAMPUSGUARD_LOG_DIR</key>
+    <string>__CAMPUSGUARD_HOME__/logs</string>
+    <key>CAMPUSGUARD_SOCKET</key>
+    <string>__CAMPUSGUARD_HOME__/control.sock</string>
+  </dict>
+</dict>
+</plist>

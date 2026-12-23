@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# CampusGuard ARM64 Linux 一键安装 / 卸载脚本。
-# 可从发布包目录 CampusGuard-linux-arm64/ 或仓库 linux-arm64/deploy/ 运行。
+# CampusGuard Linux 一键安装 / 卸载脚本（linux/arm64 与 linux/amd64）。
+# 可从发布包目录或仓库 linux-arm64/deploy/ 运行。
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -25,7 +25,7 @@ usage() {
   sudo bash install.sh --uninstall [--purge]
 
 选项:
-  --force      在非 aarch64/arm64 架构上继续安装（仅用于测试）
+  --force      在非 amd64/x86_64/arm64/aarch64 架构上继续安装（仅用于测试）
   --uninstall  停止并禁用服务，移除二进制与 systemd 单元；默认保留 /etc/campusguard
   --purge      与 --uninstall 一起使用时，同时删除 /etc/campusguard
   -h, --help   显示本帮助
@@ -46,14 +46,16 @@ need_root() {
 check_arch() {
   local arch
   arch="$(uname -m)"
-  if [[ "${arch}" == "aarch64" || "${arch}" == "arm64" ]]; then
-    return 0
-  fi
+  case "${arch}" in
+    aarch64|arm64|x86_64|amd64)
+      return 0
+      ;;
+  esac
   if [[ "${FORCE}" -eq 1 ]]; then
     echo "警告: 当前架构为 ${arch}，已使用 --force 继续。"
     return 0
   fi
-  die "当前架构为 ${arch}，本安装包仅支持 aarch64 或 arm64。如需在其他架构上测试，请加上 --force。"
+  die "当前架构为 ${arch}，本安装包支持 x86_64/amd64 与 aarch64/arm64。如需在其他架构上测试，请加上 --force。"
 }
 
 find_first() {
@@ -71,11 +73,14 @@ locate_files() {
   BIN_SRC="$(find_first \
     "${SCRIPT_DIR}/campusguard" \
     "${SCRIPT_DIR}/campusguard-linux-arm64" \
+    "${SCRIPT_DIR}/campusguard-linux-amd64" \
     "${SCRIPT_DIR}/../release/campusguard-linux-arm64" \
+    "${SCRIPT_DIR}/../release/campusguard-linux-amd64" \
     "${SCRIPT_DIR}/../release/campusguard" \
     "${SCRIPT_DIR}/release/campusguard-linux-arm64" \
+    "${SCRIPT_DIR}/release/campusguard-linux-amd64" \
     "${SCRIPT_DIR}/release/campusguard"
-  )" || die "未找到 campusguard 或 campusguard-linux-arm64（相对于 ${SCRIPT_DIR}）。仓库内请先执行: bash linux-arm64/scripts/build-arm64.sh"
+  )" || die "未找到 campusguard 二进制（相对于 ${SCRIPT_DIR}）。仓库内请先执行: bash linux-arm64/scripts/build-all.sh"
   BIN_SRC="$(cd "$(dirname "${BIN_SRC}")" && pwd)/$(basename "${BIN_SRC}")"
 
   SERVICE_SRC="$(find_first \
@@ -143,7 +148,9 @@ do_install() {
   install -m 0644 "${SERVICE_SRC}" "${SERVICE_DST}"
 
   systemctl daemon-reload
-  systemctl enable --now "${SERVICE_NAME}"
+  systemctl enable "${SERVICE_NAME}"
+  # enable --now 不会重启已在运行的服务；升级后必须 restart 才能加载新二进制。
+  systemctl restart "${SERVICE_NAME}"
 
   echo
   echo "CampusGuard 已安装并设置为开机自启。"
