@@ -184,6 +184,7 @@ func TestClientGetUserInfoClassification(t *testing.T) {
 		{"offline_error_code", `{"error":"not_online_error"}`, 200, srun.RadOffline, "", false},
 		{"online_error", `cb({"error":"ok","online_ip":"172.19.3.21"})`, 200, srun.RadOnline, "172.19.3.21", false},
 		{"online_res", `{"res":"ok"}`, 200, srun.RadOnline, "", false},
+		{"speed_limit_error", `cb({"error":"speed_limit_error","online_ip":"172.19.3.21"})`, 200, srun.RadSpeedLimited, "172.19.3.21", false},
 		{"ambiguous", `{"error":"","res":"","foo":"bar"}`, 200, srun.RadInvalid, "", false},
 		{"unknown_error_code", `{"error":"some_error","ecode":"9"}`, 200, srun.RadInvalid, "", false},
 		{"malformed_json", `not-json-at-all`, 200, srun.RadInvalid, "", true},

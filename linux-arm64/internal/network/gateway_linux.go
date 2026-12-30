@@ -1,3 +1,5 @@
+//go:build linux
+
 package network
 
 import (
@@ -79,7 +81,7 @@ func decodeGateway(v uint32) string {
 }
 
 // DefaultGateway returns the unique default IPv4 gateway for iface.
-func (r *LinuxReader) DefaultGateway(iface string) (string, bool, error) {
+func (r *OSReader) DefaultGateway(iface string) (string, bool, error) {
 	entries, err := parseRouteTable(RouteTablePath)
 	if err != nil {
 		return "", false, fmt.Errorf("%w: %v", ErrRouteTable, err)

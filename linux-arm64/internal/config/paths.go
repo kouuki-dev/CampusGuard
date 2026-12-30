@@ -8,11 +8,7 @@ import (
 )
 
 const (
-	DefaultConfigDir = "/etc/campusguard"
-	DefaultDataDir   = "/var/lib/campusguard"
-	DefaultLogDir    = "/var/log/campusguard"
-	DefaultSocket    = "/run/campusguard/control.sock"
-	DefaultListen    = "127.0.0.1:17219"
+	DefaultListen = "127.0.0.1:17219"
 )
 
 // RootDir is an optional override used by tests to relocate all fixed paths.
@@ -34,7 +30,7 @@ func ConfigDir() string {
 	if RootDir != "" {
 		return filepath.Join(RootDir, "etc")
 	}
-	return DefaultConfigDir
+	return defaultConfigDir()
 }
 
 // DataDir returns the runtime state directory (0700).
@@ -45,7 +41,7 @@ func DataDir() string {
 	if RootDir != "" {
 		return filepath.Join(RootDir, "lib")
 	}
-	return DefaultDataDir
+	return defaultDataDir()
 }
 
 // LogDir returns the log directory (0750).
@@ -56,7 +52,7 @@ func LogDir() string {
 	if RootDir != "" {
 		return filepath.Join(RootDir, "log")
 	}
-	return DefaultLogDir
+	return defaultLogDir()
 }
 
 // SocketPath returns the Unix control socket path.
@@ -67,7 +63,7 @@ func SocketPath() string {
 	if RootDir != "" {
 		return filepath.Join(RootDir, "run", "control.sock")
 	}
-	return DefaultSocket
+	return defaultSocket()
 }
 
 // ConfigPath returns the path of config.json.

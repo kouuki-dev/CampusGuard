@@ -40,7 +40,13 @@ func refHMACMD5(challenge, password string) string {
 }
 
 func refChksum(challenge, username, hmacMD5, ip, acID, info string) string {
-	s := challenge + username + hmacMD5 + challenge + ip + challenge + acID + challenge + info + challenge
+	s := challenge + username +
+		challenge + hmacMD5 +
+		challenge + acID +
+		challenge + ip +
+		challenge + "200" +
+		challenge + "1" +
+		challenge + info
 	sum := sha1.Sum([]byte(s))
 	return hex.EncodeToString(sum[:])
 }

@@ -36,29 +36,41 @@ Windows 校园网自动登录工具（1.3.0），适配深澜北区联通页面�
 
 首次构建从 NuGet 下载指定版本的 WebView2 SDK 并校验 SHA-256。产物为 `CampusGuard.exe`。微软组件的许可和声明见 [WebView2-LICENSE.txt](WebView2-LICENSE.txt) 和 [WebView2-NOTICE.txt](WebView2-NOTICE.txt)，仅适用于对应第三方组件。
 
-## ARM64 Linux 版本
+## Linux / macOS 版本
 
-面向 ARM64 Linux（树莓派、ARM 服务器等）的纯 Go 实现，源码位于 [`linux-arm64/`](linux-arm64/)。程序以无头守护进程运行，提供 CLI，并内嵌本地 Web 管理界面，默认地址为 `http://127.0.0.1:17219`。可用 systemd 托管，无需桌面环境、.NET 或 WebView2。
+纯 Go 实现，源码位于 [`linux-arm64/`](linux-arm64/)，支持 `linux/arm64`、`linux/amd64` 与 `darwin/arm64`（Apple Silicon）。程序以无头守护进程运行，提供 CLI，并内嵌本地 Web 管理界面，默认地址为 `http://127.0.0.1:17219`。Linux 使用 systemd，macOS 使用当前用户 LaunchAgent。无需桌面环境、.NET 或 WebView2。
 
-预编译包：[CampusGuard-linux-arm64.tar.gz](release/CampusGuard-linux-arm64.tar.gz)（含静态链接的 `aarch64` 二进制 `campusguard`、`campusguard.service`、`config.example.json`、`install.sh` 与 `DEPLOY.md`）。SHA-256：`7a180e8624780840630e22eec83a14bc14f44f02b2a43964ee983f35fdc31b85`。部署步骤见包内 `DEPLOY.md` 或 [`linux-arm64/docs/DEPLOY.md`](linux-arm64/docs/DEPLOY.md)。
+预编译包：
 
-在 ARM64 Linux 上一键安装并设置 systemd 开机自启：
+- [CampusGuard-linux-arm64.tar.gz](release/CampusGuard-linux-arm64.tar.gz)（SHA-256：`9a626fe1424b99f2e52c45c9bb4af2c018b52049086cf494c8499dc59b82bb15`）
+- [CampusGuard-linux-amd64.tar.gz](release/CampusGuard-linux-amd64.tar.gz)（SHA-256：`ef6766a29b77a8729445c4f13ead51dee9989974863a4452a2f9a610cdb06273`）
+- [CampusGuard-darwin-arm64.tar.gz](release/CampusGuard-darwin-arm64.tar.gz)（SHA-256：`71af48fe7c5d385ec620c19818caf5f58e3a51a2132a946cb39a044d3cefd1fb`）
+
+部署步骤见包内 `DEPLOY.md` 或 [`linux-arm64/docs/DEPLOY.md`](linux-arm64/docs/DEPLOY.md)。
+
+Linux 一键安装并设置 systemd 开机自启（升级时会 `restart` 以加载新二进制）：
 
 ```bash
 tar -xzf CampusGuard-linux-arm64.tar.gz && cd CampusGuard-linux-arm64 && sudo bash install.sh
+tar -xzf CampusGuard-linux-amd64.tar.gz && cd CampusGuard-linux-amd64 && sudo bash install.sh
 ```
 
-安装完成后，本机 Web 管理界面为 `http://127.0.0.1:17219`。卸载（默认保留 `/etc/campusguard`）：
+macOS Apple Silicon 用户级安装（无需 root）：
+
+```bash
+tar -xzf CampusGuard-darwin-arm64.tar.gz && cd CampusGuard-darwin-arm64 && bash install-macos.sh
+```
+
+安装完成后，本机 Web 管理界面为 `http://127.0.0.1:17219`。卸载：
 
 ```bash
 sudo bash install.sh --uninstall
+bash install-macos.sh --uninstall
 ```
 
-从源码交叉编译 ARM64 静态二进制：
+从源码交叉编译三个平台：
 
 ```bash
-bash linux-arm64/scripts/build-arm64.sh
+bash linux-arm64/scripts/build-all.sh
 ```
-
-产物为 `linux-arm64/release/campusguard-linux-arm64`。
 

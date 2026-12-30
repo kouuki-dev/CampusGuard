@@ -221,6 +221,42 @@ func TestDaemonOnlineDoesNotLogin(t *testing.T) {
 	}
 }
 
+func TestDaemonSpeedLimitFallsBackToLoginWhenExtranetDown(t *testing.T) {
+	reader := newFakeReader()
+	portal := newMockPortal(t)
+	portal.set(func(p *MockPortal) { p.RadStatus = "speed_limit" })
+	d := newConfiguredDaemon(t, reader, daemonOpts{portal: portal, extranetFactory: extranetFactory(false, false)})
+
+	resp, err := checkDaemon(t, d)
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	if resp.Result.Outcome != "login_success" || resp.Result.ReasonCode != "OK_LOGIN_SUCCESS" {
+		t.Fatalf("result = %+v, want login_success after speed_limit_error fallback", resp.Result)
+	}
+	if portal.CountPath("/cgi-bin/srun_portal") != 1 {
+		t.Errorf("speed_limit_error with internet down must still login, paths=%v", portal.Paths())
+	}
+}
+
+func TestDaemonSpeedLimitDoesNotLoginWhenExtranetUp(t *testing.T) {
+	reader := newFakeReader()
+	portal := newMockPortal(t)
+	portal.set(func(p *MockPortal) { p.RadStatus = "speed_limit" })
+	d := newConfiguredDaemon(t, reader, daemonOpts{portal: portal, extranetFactory: extranetFactory(true, false)})
+
+	resp, err := checkDaemon(t, d)
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	if resp.Result.Outcome != "skip" || resp.Result.ReasonCode != "SKIP_EXTRANET_REACHABLE" {
+		t.Fatalf("result = %+v, want skip SKIP_EXTRANET_REACHABLE", resp.Result)
+	}
+	if portal.CountPath("/cgi-bin/rad_user_info") != 0 || portal.CountPath("/cgi-bin/srun_portal") != 0 {
+		t.Errorf("internet reachable must skip before rad_user_info/login, paths=%v", portal.Paths())
+	}
+}
+
 func TestDaemonRadUserInfoInvalidIsFailure(t *testing.T) {
 	reader := newFakeReader()
 	portal := newMockPortal(t)
